@@ -1,0 +1,68 @@
+# =============================================================================
+# BGLXML (.gitignore)
+# =============================================================================
+
+# Build outputs & intermediate object/MSVC files
+build/
+bin/
+lib/
+.vs/
+msvc/bin/
+msvc/obj/
+msvc/x64/
+msvc/Win32/
+msvc/Debug/
+msvc/Release/
+*.o
+*.obj
+*.gch
+*.pch
+*.res
+*.map
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.suo
+*.user
+*.local
+
+# Compiled binaries & libraries
+*.exe
+*.dll
+*.so
+*.so.*
+*.dylib
+*.a
+lib/*.dll
+lib/*.a
+lib/*.def
+
+# Generated Doxygen output (keep help/Doxyfile & help/mainpage.md)
+help/html/
+help/latex/
+help/rtf/
+help/xml/
+help/man/
+
+# Local flight simulator test BGL files, extracted models/XML, & third-party SDK tools
+*.bgl
+*.BGL
+*.xml
+*.mdl
+*.gltf.bin
+shen/
+BglComp.exe
+BGLScan.exe
+bglcomp.xdb
+bglcomp.xsd
+bglcomp2.xsd
+
+# Logs, backups, and OS/IDE noise
+*.log
+*.tmp
+*.bak
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
