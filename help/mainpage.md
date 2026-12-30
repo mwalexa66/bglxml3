@@ -53,6 +53,7 @@ XML DOM or CLI dependency:
 | :--- | :--- |
 | bgl_xml_dom.h | SAX consumer populating a `libdglib` `dom_tree` (`<FSData>`) with BGLComp-formatted tab-indented serialization and optional `.mdl`/`.gltf.bin` binary extraction (narrow & `_w`) |
 | `src/bglxml_cli.c` | ANSI & Unicode-aware CLI keeping standard `int main(int argc, char *argv[])` without `TCHAR` (uses Win32 `GetCommandLineW()` / `CommandLineToArgvW()` and native `_w` APIs on Windows; input BGL streams stay raw binary bytes) |
+| @ref bglxml_gui.c | Windows modal-dialog front end: two-tab page control (Options / Log), validates options (libdglib regex), spawns `bglxml.exe` with piped output captured into a multiline edit, and remembers the last input/output folders in `%USERPROFILE%\.bglxml\bglxml.ini` |
 | @ref sample_navaid_scan.c | Minimal standalone navaids & airport CSV extractor demonstrating `libbglscan` + `bitset` section filtering with zero XML DOM code |
 
 ---
@@ -121,11 +122,12 @@ int main(void)
 ## CLI Usage (`bglxml`)
 
 ```text
-bglxml [OPTIONS] <input.bgl> [output.xml]
+bglxml [OPTIONS] <input.bgl>
 ```
 
 Key options:
 - `-F, --format <auto|fs9|fsx|p3dv4|p3dv5|msfs2020|msfs2024>` — XML dialect override (binary records are always auto-detected)
+- `-o, --output[=FILE]` - Output XML file (optional argument, must be attached: `--output=FILE` or `-oFILE`). Omitted or without a value, it defaults to the input file with its extension changed to `.xml`
 - `-x, --exclude <list>` / `-i, --include <list>` — Section bitset filter (`airport`, `vor`, `ndb`, `mkb`, `boundary`, `waypoint`, `geopol`, `scenery`, `namelist`, `modeldata`, `exclusion`, `timezone`, `navaids`, `all`)
 - `-n, --lat <lat> -e, --lon <lon> -r, --radius <km>` — Geographic circle filter (regex-parsed decimal, DM, or DMS)
 - `-t, --terse` — Omit offset and section XML comments

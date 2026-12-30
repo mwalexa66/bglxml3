@@ -204,7 +204,7 @@ static int run_cli_a(int argc, char *argv[])
         { "exclude",   DG_REQUIRED_ARGUMENT, NULL, 'x', "Exclude section types (comma-separated, repeatable)" },
         { "include",   DG_REQUIRED_ARGUMENT, NULL, 'i', "Include ONLY listed section types (comma-separated)" },
         { "format",    DG_REQUIRED_ARGUMENT, NULL, 'F', "Output XML dialect: auto, fs9, fsx, p3dv4, p3dv5, msfs2020, msfs2024" },
-        { "output",    DG_REQUIRED_ARGUMENT, NULL, 'o', "Output XML file path (default: <input>.xml)" },
+        { "output",    DG_OPTIONAL_ARGUMENT, NULL, 'o', "Output XML file: --output=FILE or -oFILE (default: <input> with .xml extension)" },
         { "objects",   DG_REQUIRED_ARGUMENT, NULL, 'b', "Path to library_objects.txt catalog" },
         { "log",       DG_REQUIRED_ARGUMENT, NULL, 'l', "Write diagnostic log to file" },
         { "verbose",   DG_NO_ARGUMENT,       NULL, 'v', "Enable verbose logging" },
@@ -264,13 +264,13 @@ static int run_cli_a(int argc, char *argv[])
 
     if (argc < 2) {
         print_banner();
-        dg_getopt_print_help(stdout, "bglxml", "[OPTIONS] <input.bgl> [output.xml]", options);
+        dg_getopt_print_help(stdout, "bglxml", "[OPTIONS] <input.bgl>", options);
         print_section_names_footer();
         goto cleanup;
     }
 
     dg_getopt_init(&gopt);
-    while ((rc = dg_getopt_long_r(argc, argv, "tdfmn:e:r:x:i:F:o:b:l:vgqMVh?",
+    while ((rc = dg_getopt_long_r(argc, argv, "tdfmn:e:r:x:i:F:o::b:l:vgqMVh?",
                                   options, &longindex, &gopt)) != -1) {
         switch (rc) {
             case 't': xopts.terse = 1; break;
@@ -353,13 +353,13 @@ static int run_cli_a(int argc, char *argv[])
                 goto cleanup;
             case 'h':
                 print_banner();
-                dg_getopt_print_help(stdout, "bglxml", "[OPTIONS] <input.bgl> [output.xml]", options);
+                dg_getopt_print_help(stdout, "bglxml", "[OPTIONS] <input.bgl>", options);
                 print_section_names_footer();
                 goto cleanup;
             case '?':
                 if (gopt.dg_optopt == '?') {
                     print_banner();
-                    dg_getopt_print_help(stdout, "bglxml", "[OPTIONS] <input.bgl> [output.xml]", options);
+                    dg_getopt_print_help(stdout, "bglxml", "[OPTIONS] <input.bgl>", options);
                     print_section_names_footer();
                     goto cleanup;
                 }
@@ -374,9 +374,6 @@ static int run_cli_a(int argc, char *argv[])
 
     if (gopt.dg_optind < argc) {
         in_path = argv[gopt.dg_optind++];
-    }
-    if (out_opt == NULL && gopt.dg_optind < argc) {
-        out_opt = argv[gopt.dg_optind++];
     }
     if (in_path == NULL || in_path[0] == '\0') {
         fprintf(stderr, "Error: missing input BGL file.\n");
@@ -593,7 +590,7 @@ static int run_cli_w(int argc, wchar_t *argv[])
         { L"exclude",   DG_REQUIRED_ARGUMENT, NULL, 'x', L"Exclude section types (comma-separated, repeatable)" },
         { L"include",   DG_REQUIRED_ARGUMENT, NULL, 'i', L"Include ONLY listed section types (comma-separated)" },
         { L"format",    DG_REQUIRED_ARGUMENT, NULL, 'F', L"Output XML dialect: auto, fs9, fsx, p3dv4, p3dv5, msfs2020, msfs2024" },
-        { L"output",    DG_REQUIRED_ARGUMENT, NULL, 'o', L"Output XML file path (default: <input>.xml)" },
+        { L"output",    DG_OPTIONAL_ARGUMENT, NULL, 'o', L"Output XML file: --output=FILE or -oFILE (default: <input> with .xml extension)" },
         { L"objects",   DG_REQUIRED_ARGUMENT, NULL, 'b', L"Path to library_objects.txt catalog" },
         { L"log",       DG_REQUIRED_ARGUMENT, NULL, 'l', L"Write diagnostic log to file" },
         { L"verbose",   DG_NO_ARGUMENT,       NULL, 'v', L"Enable verbose logging" },
@@ -655,13 +652,13 @@ static int run_cli_w(int argc, wchar_t *argv[])
 
     if (argc < 2) {
         print_banner();
-        dg_getopt_print_help_w(stdout, L"bglxml", L"[OPTIONS] <input.bgl> [output.xml]", options_w);
+        dg_getopt_print_help_w(stdout, L"bglxml", L"[OPTIONS] <input.bgl>", options_w);
         print_section_names_footer();
         goto cleanup;
     }
 
     dg_getopt_init_w(&gopt);
-    while ((rc = dg_getopt_long_r_w(argc, argv, L"tdfmn:e:r:x:i:F:o:b:l:vgqMVh?",
+    while ((rc = dg_getopt_long_r_w(argc, argv, L"tdfmn:e:r:x:i:F:o::b:l:vgqMVh?",
                                     options_w, &longindex, &gopt)) != -1) {
         switch (rc) {
             case 't': xopts.terse = 1; break;
@@ -756,13 +753,13 @@ static int run_cli_w(int argc, wchar_t *argv[])
                 goto cleanup;
             case 'h':
                 print_banner();
-                dg_getopt_print_help_w(stdout, L"bglxml", L"[OPTIONS] <input.bgl> [output.xml]", options_w);
+                dg_getopt_print_help_w(stdout, L"bglxml", L"[OPTIONS] <input.bgl>", options_w);
                 print_section_names_footer();
                 goto cleanup;
             case '?':
                 if (gopt.dg_optopt == '?') {
                     print_banner();
-                    dg_getopt_print_help_w(stdout, L"bglxml", L"[OPTIONS] <input.bgl> [output.xml]", options_w);
+                    dg_getopt_print_help_w(stdout, L"bglxml", L"[OPTIONS] <input.bgl>", options_w);
                     print_section_names_footer();
                     goto cleanup;
                 }
@@ -777,9 +774,6 @@ static int run_cli_w(int argc, wchar_t *argv[])
 
     if (gopt.dg_optind < argc) {
         in_wpath = argv[gopt.dg_optind++];
-    }
-    if (out_wopt == NULL && gopt.dg_optind < argc) {
-        out_wopt = argv[gopt.dg_optind++];
     }
     if (in_wpath == NULL || in_wpath[0] == L'\0') {
         fprintf(stderr, "Error: missing input BGL file.\n");

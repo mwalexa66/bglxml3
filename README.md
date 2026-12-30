@@ -12,6 +12,15 @@ Strict **ANSI C89/C90** reusable BGL scenery SAX scanner library (`libbglscan`) 
 - **Complete TimeZone Decoding (`0x002F`)**: Supports both 20-byte FS9 and 24-byte FSX/P3D TimeZone records including DST day-of-year/day-of-week rules.
 - **Zero-Copy & Slab-Pooled Performance**: Uses `dg_filemap`, slab-pooled `sbuf`, `htab` (for `library_objects.txt` and ICAO/ILS/waypoint maps), `parray`, `dlist`, `dom_tree`, and `dg_log`.
 
+## Graphical Shell (glxml_gui.exe)
+
+A simple Windows modal dialog (strict ANSI C89, Windows NT Unicode APIs only, no TCHAR) that wraps the CLI:
+
+- **Tab 1 - Options**: input / output / library-objects / log file edits with *Browse...* buttons (GetOpenFileNameW / GetSaveFileNameW), XML dialect combo, output switches, partial-decode circle (lat / lon / radius) and the section include/exclude checkboxes.
+- **Tab 2 - Log**: read-only multiline edit that receives the piped stdout/stderr of the spawned glxml.exe.
+- **Decompile** validates every option (files exist, lat/lon/radius via libdglib regex, section list) and then runs glxml.exe (expected next to the GUI) in a hidden process; **Cancel** terminates a running job and exits.
+- The last folders used by the input and output file dialogs are remembered in `%USERPROFILE%\.bglxml\bglxml.ini`.
+
 ## Building
 
 Build `libdglib` statically in `../cdata` first (or pass `LIBDGLIB_DIR=/path/to/cdata`). All targets link `libdglib` **statically**.
@@ -42,13 +51,15 @@ Opens generated HTML documentation at `help/html/index.html`.
 
 ```bat
 :: Decompile any FS9 / FSX / P3D / MSFS 2020 / MSFS 2024 BGL (auto-detected)
-bglxml airport.bgl airport.xml
+bglxml airport.bgl                 (writes airport.xml next to the input)
+:: ...or choose the output explicitly (the -o argument must be attached)
+bglxml --output=C:\out\airport.xml airport.bgl
 
 :: Force FSX-compatible XML output (strips P3D/MSFS materialSet/alt extensions)
-bglxml -F fsx -M ZSYN.bgl zsyn_fsx.xml
+bglxml -F fsx -M --output=zsyn_fsx.xml ZSYN.bgl
 
 :: Extract only VORs, NDBs, and TimeZones within 250 km of Seattle
-bglxml -i vor,ndb,timezone -n "N47 26.93" -e "W122 18.56" -r 250 input.bgl out.xml
+bglxml -i vor,ndb,timezone -n "N47 26.93" -e "W122 18.56" -r 250 -oout.xml input.bgl
 
 :: Run standalone SAX navaids & airport CSV demo (zero XML DOM dependency)
 sample_navaid_scan SCRM_Airport.bgl

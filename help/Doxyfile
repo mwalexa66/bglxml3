@@ -82,14 +82,15 @@ WARN_LINE_FORMAT       = "at line $line of file $file"
 # Input files
 #---------------------------------------------------------------------------
 INPUT                  = mainpage.md \
-                         ../src
+                         ../src \
+                         ../src/bglxml_gui.c
 INPUT_ENCODING         = UTF-8
 FILE_PATTERNS          = *.h \
                          *.md
 RECURSIVE              = NO
 EXCLUDE                = ../src/bgl_scan_priv.h
-EXAMPLE_PATH           = ../samples
-EXAMPLE_PATTERNS       = sample_*.c
+EXAMPLE_PATH           = ../samples ../src
+EXAMPLE_PATTERNS       = sample_*.c bglxml_gui.c
 EXAMPLE_RECURSIVE      = NO
 USE_MDFILE_AS_MAINPAGE = mainpage.md
 IMPLICIT_DIR_DOCS      = YES

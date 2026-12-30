@@ -85,6 +85,15 @@ TARGET_STATIC = $(LIB_DIR)/libbglscan_static.a
 TARGET_CLI    = $(BIN_DIR)/bglxml$(EXE_EXT)
 TARGET_SAMPLE = $(BIN_DIR)/sample_navaid_scan$(EXE_EXT)
 
+# Windows-only graphical shell (bglxml_gui.exe)
+ifeq ($(OS),Windows_NT)
+    TARGET_GUI = $(BIN_DIR)/bglxml_gui$(EXE_EXT)
+    GUI_SRCS   = $(SRC_DIR)/bglxml_gui.c
+else
+    TARGET_GUI =
+    GUI_SRCS   =
+endif
+
 OBJ_STATIC = $(OBJ_ROOT)/static/$(BUILD)
 OBJ_SHARED = $(OBJ_ROOT)/shared/$(BUILD)
 OBJ_APPS   = $(OBJ_ROOT)/apps/$(BUILD)
@@ -93,6 +102,7 @@ SCAN_STATIC_OBJS = $(patsubst $(SRC_DIR)/%.c,$(OBJ_STATIC)/%.o,$(SCAN_SRCS))
 SCAN_SHARED_OBJS = $(patsubst $(SRC_DIR)/%.c,$(OBJ_SHARED)/%.o,$(SCAN_SRCS))
 CLI_OBJS         = $(patsubst $(SRC_DIR)/%.c,$(OBJ_APPS)/%.o,$(CLI_SRCS))
 SAMPLE_OBJS      = $(patsubst $(SAMPLE_DIR)/%.c,$(OBJ_APPS)/%.o,$(SAMPLE_SRCS))
+GUI_OBJS         = $(patsubst $(SRC_DIR)/%.c,$(OBJ_APPS)/%.o,$(GUI_SRCS))
 
 WARN_CFLAGS = -ansi -pedantic -Wall -Wextra -Werror
 INC_CFLAGS  = -I$(SRC_DIR) -I$(LIBDGLIB_DIR)/src
@@ -118,7 +128,7 @@ static: $(TARGET_STATIC)
 
 shared: $(TARGET_SHARED)
 
-apps: $(TARGET_CLI) $(TARGET_SAMPLE)
+apps: $(TARGET_CLI) $(TARGET_SAMPLE) $(TARGET_GUI)
 
 release:
 	$(MAKE) BUILD=release all
@@ -163,6 +173,13 @@ $(TARGET_SAMPLE): $(SAMPLE_OBJS) $(TARGET_STATIC)
 $(OBJ_APPS)/%.o: $(SAMPLE_DIR)/%.c
 	@$(call MKDIR_P,$(OBJ_APPS))
 	$(CC) $(STATIC_CFLAGS) -c $< -o $@
+
+ifeq ($(OS),Windows_NT)
+# --- BglXml graphical shell (GUI subsystem, libdglib linked statically) ---
+$(TARGET_GUI): $(GUI_OBJS) $(TARGET_STATIC)
+	@$(call MKDIR_P,$(BIN_DIR))
+	$(CC) -mwindows $(STRIP_FLAG) $(GUI_OBJS) $(TARGET_STATIC) $(DGLIB_STATIC) -o $@ -lcomctl32 -lcomdlg32 -lgdi32 -luser32 $(OS_LIBS)
+endif
 
 clean:
 	@$(call RM_RF,$(OBJ_ROOT))
