@@ -53,7 +53,7 @@ XML DOM or CLI dependency:
 | :--- | :--- |
 | bgl_xml_dom.h | SAX consumer populating a `libdglib` `dom_tree` (`<FSData>`) with BGLComp-formatted tab-indented serialization and optional `.mdl`/`.gltf.bin` binary extraction (narrow & `_w`) |
 | `src/bglxml_cli.c` | ANSI & Unicode-aware CLI keeping standard `int main(int argc, char *argv[])` without `TCHAR` (uses Win32 `GetCommandLineW()` / `CommandLineToArgvW()` and native `_w` APIs on Windows; input BGL streams stay raw binary bytes) |
-| @ref bglxml_gui.c | Windows modal-dialog front end: two-tab page control (Options / Log), validates options (libdglib regex), spawns `bglxml.exe` with piped output captured into a multiline edit, and remembers the last input/output folders in `%USERPROFILE%\.bglxml\bglxml.ini` |
+| @ref bglxml_gui.c | Windows modal-dialog front end: two-tab page control (Options / Log), validates options (libdglib regex), spawns `bglxml.exe` with piped output captured into a multiline edit, can open the result in Notepad, and remembers every option (fields, combos, checkboxes, last folders) in `%USERPROFILE%\.bglxml\bglxml.ini` |
 | @ref sample_navaid_scan.c | Minimal standalone navaids & airport CSV extractor demonstrating `libbglscan` + `bitset` section filtering with zero XML DOM code |
 
 ---

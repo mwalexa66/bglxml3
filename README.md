@@ -19,7 +19,8 @@ A simple Windows modal dialog (strict ANSI C89, Windows NT Unicode APIs only, no
 - **Tab 1 - Options**: input / output / library-objects / log file edits with *Browse...* buttons (GetOpenFileNameW / GetSaveFileNameW), XML dialect combo, output switches, partial-decode circle (lat / lon / radius) and the section include/exclude checkboxes.
 - **Tab 2 - Log**: read-only multiline edit that receives the piped stdout/stderr of the spawned glxml.exe.
 - **Decompile** validates every option (files exist, lat/lon/radius via libdglib regex, section list) and then runs glxml.exe (expected next to the GUI) in a hidden process; **Cancel** terminates a running job and exits.
-- The last folders used by the input and output file dialogs are remembered in `%USERPROFILE%\.bglxml\bglxml.ini`.
+- **Show decoded XML in Notepad**: when checked and the run succeeds, the resulting XML is opened in `notepad.exe`.
+- Every edit, combo box and checkbox (plus the last input/output folders) is remembered in `%USERPROFILE%\.bglxml\bglxml.ini` and restored at the next start.
 
 ## Building
 

@@ -38,9 +38,12 @@
  * - Buttons: "Decompile" (validate, then run) and "Cancel" (terminate any
  *   running child and exit).
  *
- * Persistence: the last directory used by the input and output file dialogs is
- * stored in @c %USERPROFILE%\\.bglxml\\bglxml.ini (UTF-16 INI, created with a
+ * Persistence: every edit, combo and checkbox value plus the last directory used
+ * by the input and output file dialogs is stored in @c %USERPROFILE%\\.bglxml\\bglxml.ini (UTF-16 INI, created with a
  * BOM so non-ANSI paths survive @c WritePrivateProfileStringW).
+ *
+ * The "Show decoded XML in Notepad" option launches notepad.exe on the result
+ * when bglxml exits with code 0.
  *
  * Validation reuses the statically linked libbglscan / libdglib regex parsers
  * (@c bgl_parse_lat_w, @c bgl_parse_lon_w, @c dg_regcompile_w).
@@ -92,6 +95,7 @@
 #define IDC_LON          119
 #define IDC_RADIUS       120
 #define IDC_SECMODE      121
+#define IDC_SHOWXML      122
 #define IDC_SEC_FIRST    130
 #define SEC_COUNT        12
 
@@ -149,6 +153,9 @@ static wchar_t g_ini_file[MAX_PATH + 40];
 static int     g_ini_ok = 0;
 
 static DWORD   g_tmpl[128]; /* DWORD-aligned in-memory DLGTEMPLATE */
+
+static int     g_show_xml = 0;               /* open result in Notepad when the run succeeds */
+static wchar_t g_result_xml[1024];           /* output file of the running job */
 
 typedef struct run_ctx {
     HWND   hwnd;
@@ -264,15 +271,23 @@ static void ini_init(void)
     g_ini_ok = 1;
 }
 
-static void ini_read(const wchar_t *key, wchar_t *out, DWORD cap)
+static void ini_read_sec(const wchar_t *sec, const wchar_t *key, wchar_t *out, DWORD cap)
 {
     out[0] = L'\0';
     if (g_ini_ok) {
-        GetPrivateProfileStringW(L"Folders", key, L"", out, cap, g_ini_file);
+        GetPrivateProfileStringW(sec, key, L"", out, cap, g_ini_file);
     }
 }
 
-static void ini_write(const wchar_t *key, const wchar_t *value)
+static int ini_read_int(const wchar_t *sec, const wchar_t *key, int def)
+{
+    if (!g_ini_ok) {
+        return def;
+    }
+    return (int)GetPrivateProfileIntW(sec, key, def, g_ini_file);
+}
+
+static void ini_write_sec(const wchar_t *sec, const wchar_t *key, const wchar_t *value)
 {
     HANDLE        h;
     DWORD         wrote;
@@ -291,7 +306,17 @@ static void ini_write(const wchar_t *key, const wchar_t *value)
             CloseHandle(h);
         }
     }
-    WritePrivateProfileStringW(L"Folders", key, value, g_ini_file);
+    WritePrivateProfileStringW(sec, key, value, g_ini_file);
+}
+
+static void ini_read(const wchar_t *key, wchar_t *out, DWORD cap)
+{
+    ini_read_sec(L"Folders", key, out, cap);
+}
+
+static void ini_write(const wchar_t *key, const wchar_t *value)
+{
+    ini_write_sec(L"Folders", key, value);
 }
 
 /* =========================================================================
@@ -509,8 +534,9 @@ static void build_ui(HWND dlg)
     /* ---- dialect ---- */
     mk_label(dlg, L"XML dialect:", 12, 100, 62);
     cb = mk(dlg, L"COMBOBOX", L"",
-            ST_TAB | WS_VSCROLL | CBS_DROPDOWNLIST, 0, 76, 99, 176, 90,
+            ST_TAB | WS_VSCROLL | CBS_DROPDOWNLIST, 0, 76, 99, 112, 90,
             IDC_FORMAT, 1);
+    mk_check(dlg, IDC_SHOWXML, L"Show decoded XML in Notepad", 194, 100, 124);
     if (cb != NULL) {
         for (i = 0; i < 7; ++i) {
             SendMessageW(cb, CB_ADDSTRING, 0, (LPARAM)g_fmt_labels[i]);
@@ -582,6 +608,100 @@ static void build_ui(HWND dlg)
        272, 288, 52, 14, IDCANCEL, 0);
 
     show_page(dlg, 0);
+}
+
+/* =========================================================================
+ * Persistent dialog state: every edit, combo and checkbox <-> [Options] INI
+ * ========================================================================= */
+
+typedef struct ctl_key {
+    int            id;
+    const wchar_t *key;
+} ctl_key;
+
+static const ctl_key g_edit_keys[] = {
+    { IDC_IN_EDIT,   L"Input"   }, { IDC_OUT_EDIT, L"Output" },
+    { IDC_OBJ_EDIT,  L"Objects" }, { IDC_LOGF_EDIT, L"LogFile" },
+    { IDC_LAT,       L"Lat"     }, { IDC_LON,      L"Lon" },
+    { IDC_RADIUS,    L"Radius"  }
+};
+static const ctl_key g_combo_keys[] = {
+    { IDC_FORMAT, L"Format" }, { IDC_SECMODE, L"SectionMode" }
+};
+static const ctl_key g_check_keys[] = {
+    { IDC_TERSE,   L"Terse"   }, { IDC_DMS,     L"Dms"     },
+    { IDC_FEET,    L"Feet"    }, { IDC_MILES,   L"Miles"   },
+    { IDC_NOMODELS, L"NoModels" }, { IDC_LF,    L"UnixLF"  },
+    { IDC_VERBOSE, L"Verbose" }, { IDC_DEBUG,   L"Debug"   },
+    { IDC_SHOWXML, L"ShowXml" }
+};
+#define N_EDIT_KEYS  (int)(sizeof(g_edit_keys) / sizeof(g_edit_keys[0]))
+#define N_COMBO_KEYS (int)(sizeof(g_combo_keys) / sizeof(g_combo_keys[0]))
+#define N_CHECK_KEYS (int)(sizeof(g_check_keys) / sizeof(g_check_keys[0]))
+
+static void save_state(HWND dlg)
+{
+    wchar_t buf[PATH_CAP];
+    wchar_t key[32];
+    int     i;
+    int     v;
+
+    for (i = 0; i < N_EDIT_KEYS; ++i) {
+        get_text(dlg, g_edit_keys[i].id, buf, PATH_CAP);
+        ini_write_sec(L"Options", g_edit_keys[i].key, buf);
+    }
+    for (i = 0; i < N_COMBO_KEYS; ++i) {
+        v = (int)SendMessageW(GetDlgItem(dlg, g_combo_keys[i].id), CB_GETCURSEL, 0, 0);
+        swprintf(buf, PATH_CAP, L"%d", (v < 0) ? 0 : v);
+        ini_write_sec(L"Options", g_combo_keys[i].key, buf);
+    }
+    for (i = 0; i < N_CHECK_KEYS; ++i) {
+        ini_write_sec(L"Options", g_check_keys[i].key,
+                      (IsDlgButtonChecked(dlg, g_check_keys[i].id) == BST_CHECKED) ? L"1" : L"0");
+    }
+    for (i = 0; i < SEC_COUNT; ++i) {
+        wcscpy(key, L"Sec_");
+        wcscat(key, g_sec_args[i]);
+        ini_write_sec(L"Options", key,
+                      (IsDlgButtonChecked(dlg, IDC_SEC_FIRST + i) == BST_CHECKED) ? L"1" : L"0");
+    }
+}
+
+static void load_state(HWND dlg)
+{
+    wchar_t buf[PATH_CAP];
+    wchar_t key[32];
+    int     i;
+    int     v;
+    int     count;
+    HWND    c;
+
+    if (!g_ini_ok) {
+        return;
+    }
+    for (i = 0; i < N_EDIT_KEYS; ++i) {
+        ini_read_sec(L"Options", g_edit_keys[i].key, buf, PATH_CAP);
+        SetDlgItemTextW(dlg, g_edit_keys[i].id, buf);
+    }
+    for (i = 0; i < N_COMBO_KEYS; ++i) {
+        c = GetDlgItem(dlg, g_combo_keys[i].id);
+        count = (int)SendMessageW(c, CB_GETCOUNT, 0, 0);
+        v = ini_read_int(L"Options", g_combo_keys[i].key, 0);
+        if (v < 0 || v >= count) {
+            v = 0;
+        }
+        SendMessageW(c, CB_SETCURSEL, (WPARAM)v, 0);
+    }
+    for (i = 0; i < N_CHECK_KEYS; ++i) {
+        CheckDlgButton(dlg, g_check_keys[i].id,
+                       ini_read_int(L"Options", g_check_keys[i].key, 0) ? BST_CHECKED : BST_UNCHECKED);
+    }
+    for (i = 0; i < SEC_COUNT; ++i) {
+        wcscpy(key, L"Sec_");
+        wcscat(key, g_sec_args[i]);
+        CheckDlgButton(dlg, IDC_SEC_FIRST + i,
+                       ini_read_int(L"Options", key, 0) ? BST_CHECKED : BST_UNCHECKED);
+    }
 }
 
 /* =========================================================================
@@ -828,6 +948,21 @@ static int build_cmdline(HWND dlg, wbuf *cl)
         return fail(dlg, 0, IDC_IN_EDIT, L"Out of memory.");
     }
     fmt = (int)SendMessageW(GetDlgItem(dlg, IDC_FORMAT), CB_GETCURSEL, 0, 0);
+    g_show_xml = is_checked(dlg, IDC_SHOWXML);
+    if (out[0] != L'\0') {
+        wcscpy(g_result_xml, out);
+    } else {
+        /* same rule as bglxml: input with its extension replaced by .xml */
+        wchar_t *dot;
+        wchar_t *s2;
+        wcscpy(g_result_xml, in);
+        dot = wcsrchr(g_result_xml, L'.');
+        s2  = last_sep(g_result_xml);
+        if (dot != NULL && (s2 == NULL || dot > s2)) {
+            *dot = L'\0';
+        }
+        wcscat(g_result_xml, L".xml");
+    }
     if (fmt > 0 && fmt < 7) {
         wb_arg(cl, L"-F");
         wb_arg(cl, g_fmt_args[fmt]);
@@ -996,6 +1131,7 @@ static void do_decompile(HWND dlg)
     if (g_running) {
         return;
     }
+    save_state(dlg);
     memset(&cl, 0, sizeof(cl));
     if (build_cmdline(dlg, &cl) != 0) {
         free(cl.p);
@@ -1067,6 +1203,29 @@ static void do_decompile(HWND dlg)
     set_running(dlg, 1);
 }
 
+static void launch_notepad(HWND dlg, const wchar_t *path)
+{
+    wbuf                cl;
+    STARTUPINFOW        si;
+    PROCESS_INFORMATION pi;
+
+    memset(&cl, 0, sizeof(cl));
+    if (wb_arg(&cl, L"notepad.exe") != 0 || wb_arg(&cl, path) != 0) {
+        free(cl.p);
+        return;
+    }
+    memset(&si, 0, sizeof(si));
+    si.cb = sizeof(si);
+    memset(&pi, 0, sizeof(pi));
+    if (CreateProcessW(NULL, cl.p + 1, NULL, NULL, FALSE, 0U, NULL, NULL, &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    } else {
+        log_append(dlg, L"Cannot start notepad.exe.\r\n");
+    }
+    free(cl.p);
+}
+
 static void on_done(HWND dlg, DWORD code)
 {
     wchar_t msg[96];
@@ -1086,10 +1245,14 @@ static void on_done(HWND dlg, DWORD code)
              (unsigned long)code);
     log_append(dlg, msg);
     set_running(dlg, 0);
+    if (code == 0U && g_show_xml && file_exists(g_result_xml)) {
+        launch_notepad(dlg, g_result_xml);
+    }
 }
 
 static void do_cancel(HWND dlg)
 {
+    save_state(dlg);
     if (g_running && g_proc != NULL) {
         TerminateProcess(g_proc, 1U);
         if (g_thread != NULL) {
@@ -1110,6 +1273,7 @@ static INT_PTR CALLBACK dlg_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
         case WM_INITDIALOG:
             build_ui(dlg);
+            load_state(dlg);
             SetFocus(GetDlgItem(dlg, IDC_IN_EDIT));
             return FALSE; /* we set the focus ourselves */
 
